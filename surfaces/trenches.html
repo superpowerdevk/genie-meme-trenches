@@ -1,0 +1,164 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<!--
+  Genie Meme Trenches — migration scout surface.
+  FAST BY DESIGN: no loop, no fetch, no libraries. Agent injects window.__TRENCHES__ before this runs.
+  Tap a card to expand stats/risks/GMGN link. All interactivity is client-side — no agent round-trips.
+-->
+<style>
+  :root{
+    --bg:#07080c; --panel:#0d1016; --panel2:#12161f; --line:#1b212c; --ink:#e8edf4; --dim:#78859a;
+    --green:#4ade80; --lime:#a3e635; --amber:#fbbf24; --red:#f87171; --violet:#a78bfa; --cyan:#22d3ee;
+    --mono:"SF Mono",ui-monospace,"JetBrains Mono","Cascadia Code",Menlo,monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{background:var(--bg);color:var(--ink);font-family:var(--mono);font-size:13px;line-height:1.5}
+  /* The surface owns its own dark background so section text between cards stays legible
+     regardless of the host container's backdrop (don't assume the parent is dark). */
+  .wrap{max-width:600px;background:var(--bg);color:var(--ink);padding:14px;border-radius:14px}
+  .rule{height:2px;background:repeating-linear-gradient(90deg,var(--green) 0 7px,transparent 7px 13px);opacity:.55;margin-bottom:13px}
+  .h1{font-size:18px;font-weight:800;letter-spacing:.03em;color:#fff;display:flex;align-items:center;gap:8px}
+  .ts{font-size:11px;color:var(--dim);margin:3px 0 15px;letter-spacing:.04em}
+  .loosebanner{background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);color:var(--amber);padding:9px 12px;border-radius:9px;font-size:11px;font-weight:700;margin-bottom:13px}
+  .bl{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--green);border-radius:11px;padding:14px 16px;margin-bottom:10px}
+  .bl .lab{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px}
+  .bl .txt{font-size:14px;font-weight:700;color:#fff;line-height:1.45}
+  .next{font-size:12px;color:var(--green);margin:0 0 18px}
+  .sec{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em;margin:18px 0 11px;font-weight:700}
+  .tierhd{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#fff;margin:16px 0 9px}
+  .tmedal{font-size:17px}
+  .ttag{font-size:10px;color:var(--dim);font-weight:500;text-transform:uppercase;letter-spacing:.05em}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:13px;margin-bottom:10px;overflow:hidden;transition:border-color .14s}
+  .card:hover{border-color:#2a3444}
+  .chead{display:flex;align-items:center;gap:11px;padding:13px 15px;cursor:pointer}
+  .cmedal{font-size:20px;flex:none}
+  .cmain{flex:1;min-width:0}
+  .ctop{font-size:15px;font-weight:800;color:#fff}
+  .csym{color:#fff} .cname{font-size:11px;font-weight:500;color:var(--dim);margin-left:4px}
+  .widerbadge{font-size:9px;color:var(--dim);border:1px solid var(--line);border-radius:10px;padding:1px 6px;margin-left:5px;vertical-align:middle}
+  .cage{font-size:10px;color:var(--dim);margin-top:3px}
+  .cscore{flex:none;text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px 10px;min-width:52px}
+  .scorenum{font-size:17px;font-weight:800;color:var(--green);line-height:1}
+  .scorelab{font-size:8px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+  .sigrow{display:flex;flex-wrap:wrap;gap:5px;padding:0 15px 13px}
+  .sig{font-size:10px;font-weight:600;color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:4px 8px}
+  .detail{max-height:0;overflow:hidden;transition:max-height .28s ease;padding:0 15px}
+  .card.open .detail{max-height:600px;padding:0 15px 15px}
+  .stats{display:flex;gap:5px;margin-bottom:13px}
+  .stat{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 6px;text-align:center}
+  .sl{display:block;font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+  .sv{display:block;font-size:12px;font-weight:700;color:#fff;margin-top:3px}
+  .dhead{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:7px}
+  .risk{display:flex;align-items:center;gap:8px;font-size:12px;padding:3px 0}
+  .ri{flex:none;width:18px;text-align:center}
+  .widernote{font-size:11px;color:var(--amber);margin-top:8px;padding:7px 10px;background:rgba(251,191,36,.07);border:1px solid rgba(251,191,36,.2);border-radius:7px}
+  .gmgn{display:block;text-align:center;margin-top:12px;padding:12px;background:linear-gradient(180deg,rgba(74,222,128,.14),rgba(74,222,128,.06));border:1px solid rgba(74,222,128,.35);border-radius:9px;color:var(--green);text-decoration:none;font-size:13px;font-weight:800;letter-spacing:.02em}
+  .gmgn:hover{background:linear-gradient(180deg,rgba(74,222,128,.2),rgba(74,222,128,.1))}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:14px 15px;margin-bottom:11px}
+  .panel ul{list-style:none;font-size:12px}
+  .panel li{padding:3px 0 3px 14px;position:relative;color:var(--ink)}
+  .panel li:before{content:"›";position:absolute;left:0;color:var(--green)}
+  .systemic{background:rgba(248,113,113,.06);border:1px solid rgba(248,113,113,.22);border-radius:11px;padding:13px 15px;margin-bottom:11px}
+  .systemic .st{font-size:11px;color:var(--red);text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:7px}
+  .systemic .sb{font-size:12px;color:var(--ink);line-height:1.55}
+  .empty{padding:30px 18px;text-align:center;color:var(--dim)}
+  .disc{font-size:10px;color:var(--dim);font-style:italic;text-align:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+</style>
+
+<div class="wrap" id="app"></div>
+
+<script>
+(function(){
+  var D = window.__TRENCHES__ || null;
+  var app = document.getElementById("app");
+  function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+
+  if(!D || typeof D !== "object"){
+    app.innerHTML = '<div class="panel empty">🛡️ No trenches data loaded. Re-run the scout.</div>';
+    return;
+  }
+
+  var TIER = {
+    1:{medal:"🥇",label:"Tier 1",tag:"Fresh out the oven",window:"<5min"},
+    2:{medal:"🥈",label:"Tier 2",tag:"Still hot",window:"5-30min"},
+    3:{medal:"🥉",label:"Tier 3",tag:"Last chance",window:"30-60min"}
+  };
+
+  var h = '';
+  h += '<div class="rule"></div>';
+  h += '<div class="h1">🔍 TRENCHES SCOUT</div>';
+  h += '<div class="ts">'+esc(D.timestamp)+' · Solana migrations · powered by GMGN · '+esc((D.mode||"strict").toUpperCase())+'</div>';
+  if(D.mode === "loose"){
+    h += '<div class="loosebanner">⚠️ LOOSE MODE — weaker filtering. More candidates, higher risk per pick.</div>';
+  }
+  if(D.bottomLine){
+    h += '<div class="bl"><div class="lab">💎 Bottom line</div><div class="txt">'+esc(D.bottomLine.emoji)+' '+esc(D.bottomLine.text)+'</div></div>';
+  }
+  if(D.nextAction){ h += '<div class="next">⏭️ '+esc(D.nextAction)+'</div>'; }
+
+  var cards = (D.cards||[]);
+  if(cards.length){
+    h += '<div class="sec">🎯 Candidates — tap a card for stats, risks &amp; GMGN link</div>';
+    [1,2,3].forEach(function(tier){
+      var group = cards.filter(function(c){ return c.tier === tier; });
+      if(!group.length) return;
+      var tm = TIER[tier];
+      h += '<div class="tierhd"><span class="tmedal">'+tm.medal+'</span> '+tm.label+' <span class="ttag">'+esc(tm.tag)+' · '+tm.window+'</span></div>';
+      group.forEach(function(c){
+        var medal = c.status === "wider" ? "⚪" : tm.medal;
+        var wider = c.status === "wider" ? '<span class="widerbadge">⚪ wider net</span>' : '';
+        var sigs = (c.signals||[]).map(function(s){ return '<div class="sig">'+esc(s)+'</div>'; }).join("");
+        var risks = (c.risks||[]).map(function(r){ return '<div class="risk"><span class="ri">'+esc(r[0])+'</span>'+esc(r[1])+'</div>'; }).join("");
+        var widernote = c.widerReason ? '<div class="widernote">⚪ Wider net: failed '+esc(c.widerReason)+'</div>' : '';
+        var gmgn = c.mint ? '<a class="gmgn" href="https://gmgn.ai/sol/token/'+esc(c.mint)+'" target="_blank" rel="noopener">⚡ Open $'+esc(c.symbol)+' in GMGN →</a>' : '';
+        h += '<div class="card">'
+          + '<div class="chead">'
+          +   '<div class="cmedal">'+medal+'</div>'
+          +   '<div class="cmain"><div class="ctop"><span class="csym">$'+esc(c.symbol)+'</span> <span class="cname">'+esc(c.name)+'</span> '+wider+'</div>'
+          +   '<div class="cage">⏰ '+esc(c.age)+' · '+esc(c.launchpad)+'</div></div>'
+          +   '<div class="cscore"><div class="scorenum">'+Math.round(c.score)+'</div><div class="scorelab">signal</div></div>'
+          + '</div>'
+          + '<div class="sigrow">'+sigs+'</div>'
+          + '<div class="detail">'
+          +   '<div class="stats">'
+          +     '<div class="stat"><span class="sl">MC</span><span class="sv">'+esc(c.mc)+'</span></div>'
+          +     '<div class="stat"><span class="sl">Liq</span><span class="sv">'+esc(c.liq)+'</span></div>'
+          +     '<div class="stat"><span class="sl">Vol</span><span class="sv">'+esc(c.vol)+'</span></div>'
+          +     '<div class="stat"><span class="sl">Holders</span><span class="sv">'+Number(c.holders||0).toLocaleString()+'</span></div>'
+          +   '</div>'
+          +   '<div class="dhead">🚩 Risk check</div>'+risks+widernote+gmgn
+          + '</div>'
+          + '</div>';
+      });
+    });
+  } else {
+    h += '<div class="panel empty">🛡️ No migrations cleared filters this scan.<br>Trenches are quiet — re-run in 5-15min.</div>';
+  }
+
+  // scan summary
+  if(D.tiersSummary && D.tiersSummary.length){
+    h += '<div class="sec">📋 Scan summary</div><div class="panel"><ul>';
+    D.tiersSummary.forEach(function(t){ h += '<li><b>'+esc(t[0])+'</b> — '+esc(t[1])+'</li>'; });
+    h += '</ul><div style="font-size:11px;color:var(--dim);margin-top:8px">'+Number(D.fetched||0)+' tokens fetched from GMGN.</div></div>';
+  }
+
+  if(D.systemicNote){
+    h += '<div class="systemic"><div class="st">⚠️ Systemic note</div><div class="sb">'+esc(D.systemicNote)+'</div></div>';
+  }
+
+  h += '<div class="disc">Not financial advice. Execute manually on GMGN. Your SuperClaw surfaces alpha — you decide.</div>';
+
+  app.innerHTML = h;
+
+  // tap-to-expand (client-side only)
+  app.addEventListener("click", function(e){
+    if(e.target.closest(".gmgn")) return;      // let GMGN links through
+    var head = e.target.closest(".chead");
+    if(head){ head.parentElement.classList.toggle("open"); }
+  });
+  // open the top pick by default
+  var first = app.querySelector(".card");
+  if(first) first.classList.add("open");
+})();
+</script>
