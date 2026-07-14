@@ -151,9 +151,19 @@
 
   app.innerHTML = h;
 
-  // tap-to-expand (client-side only)
+  // tap-to-expand + explicit GMGN open. Genie confirmed target=_blank / window.open both work
+  // from the surface; we open explicitly so the link never gets swallowed by the card's
+  // expand handler (delegated listeners returning early don't reliably preserve <a> defaults).
   app.addEventListener("click", function(e){
-    if(e.target.closest(".gmgn")) return;      // let GMGN links through
+    var link = e.target.closest(".gmgn");
+    if(link){
+      e.preventDefault();
+      e.stopPropagation();
+      var url = link.getAttribute("href");
+      try{ window.open(url, "_blank", "noopener"); }
+      catch(_){ try{ window.top.location.href = url; }catch(__){ location.href = url; } }
+      return;
+    }
     var head = e.target.closest(".chead");
     if(head){ head.parentElement.classList.toggle("open"); }
   });
